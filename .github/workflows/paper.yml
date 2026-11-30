@@ -2,9 +2,14 @@ name: paper
 
 # Horloge de confiance : gèle les candidats demandés, exécute l'étage 2 une seule fois et enregistre les
 # décisions quotidiennes des candidats actifs. Aucun LLM. Désactivé tant que PAPER_ENABLED n'est pas « true ».
+# Déclenché par la fin de chaque collecte, et non à heure fixe : il lit donc toujours les barres qui viennent
+# d'être chargées. Une décision enregistrée ne se réécrit pas : si les barres ou la réparation des prix ajustés
+# ont échoué, rien n'est enregistré. L'échec d'une collecte complémentaire ne bloque pas.
 on:
-  schedule:
-    - cron: "50 23 * * 1-5"     # après le workflow collector
+  workflow_run:
+    workflows: [collector]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -13,13 +18,28 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read                 # lire le résultat des étapes de la collecte
 
 jobs:
   paper:
-    if: ${{ vars.PAPER_ENABLED == 'true' }}
+    # Une collecte ignorée ou annulée n'a rien chargé : pas de session.
+    if: >-
+      ${{ vars.PAPER_ENABLED == 'true' && (github.event_name == 'workflow_dispatch'
+      || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Barres de la collecte complètes ?
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '[.jobs[].steps[] | select((.name == "Barres" or (.name | startswith("Prix ajustés"))) and .conclusion == "success")] | length')
+          if [ "$n" != "2" ]; then
+            echo "::error::barres ou prix ajustés en échec dans la collecte $RUN_ID : aucune décision enregistrée"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           repository: AntoineP07/trading-lab
