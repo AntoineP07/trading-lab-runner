@@ -3,13 +3,13 @@ name: agent
 # Lance un agent Claude (abonnement, via CLAUDE_CODE_OAUTH_TOKEN) qui clone le dépôt privé, travaille
 # une session, puis pousse ses commits APRÈS contrôle du garde-fou.
 #
-# CADENCE (UTC) : 13 sessions par jour. Pour réduire la consommation, supprime des lignes ;
+# CADENCE (UTC) : 7 sessions longues par jour (jusqu'à 90 min), au lieu de 13 courtes. Pour réduire la consommation, supprime des lignes ;
 # pour tout arrêter, crée un fichier STOP à la racine du dépôt privé.
 on:
   schedule:
-    - cron: "17 */3 * * *"         # explorateur, 8 fois par jour
-    - cron: "41 9,21 * * *"        # sceptique, 2 fois par jour
-    - cron: "23 12,23 * * *"       # bibliothécaire, 2 fois par jour
+    - cron: "17 1,8,15 * * *"       # explorateur, 3 fois par jour
+    - cron: "41 11,21 * * *"       # sceptique, 2 fois par jour
+    - cron: "23 23 * * *"          # bibliothécaire, 1 fois par jour
     - cron: "53 5 * * *"           # ingénieur, 1 fois par jour
   workflow_dispatch:
     inputs:
@@ -32,7 +32,7 @@ jobs:
     # Le cron ne tourne que si la variable AGENTS_ENABLED vaut « true » ; un lancement manuel passe toujours.
     if: ${{ vars.AGENTS_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,8 +48,8 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           case "$SCHEDULE" in
-            "41 9,21 * * *") ROLE=skeptic ;;
-            "23 12,23 * * *") ROLE=librarian ;;
+            "41 11,21 * * *") ROLE=skeptic ;;
+            "23 23 * * *") ROLE=librarian ;;
             "53 5 * * *") ROLE=engineer ;;
             *) ROLE="${INPUT_ROLE:-explorer}" ;;
           esac
@@ -88,7 +88,7 @@ jobs:
             git push (le workflow pousse après contrôle) ; termine par une note de passation dans journal/.
           claude_args: |
             --model claude-opus-5-5
-            --max-turns 150
+            --max-turns 400
             --allowedTools "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,Agent,Bash(python *),Bash(python3 *),Bash(pip install *),Bash(pytest *),Bash(git add *),Bash(git commit *),Bash(git status*),Bash(git log *),Bash(git diff *),Bash(git show *),Bash(git rm *),Bash(cp *),Bash(cd *),Bash(echo *),Bash(grep *),Bash(sed *),Bash(find *),Bash(awk *),Bash(od *),Bash(cut *),Bash(diff *),Bash(mv *),Bash(rm *),Bash(touch *),Bash(pip list*),Bash(pip show*),Bash(ls *),Bash(cat *),Bash(head *),Bash(tail *),Bash(wc *),Bash(mkdir *),Bash(sort *),Bash(jq *),Bash(date *)"
 
       - name: Contrôle et push
