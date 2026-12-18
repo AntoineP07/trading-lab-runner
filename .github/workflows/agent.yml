@@ -84,7 +84,7 @@ jobs:
             dossier courant. Lis CLAUDE.md (il importe AGENTS.md et CHARTER.md), puis suis le déroulé
             d'AGENTS.md. Ton rôle est décrit dans .claude/agents/${{ steps.ctx.outputs.role }}.md.
             ${{ inputs.focus }}
-            Contraintes d'exécution : une seule unité de travail ; commits locaux en français ; AUCUN
+            Contraintes d'exécution : une seule unité de travail, menée à fond (la session peut durer jusqu'à 90 minutes : ne conclus pas au premier résultat, vérifie-le et creuse-le avant) ; commits locaux en français ; AUCUN
             git push (le workflow pousse après contrôle) ; termine par une note de passation dans journal/.
           claude_args: |
             --model claude-sonnet-5-5
